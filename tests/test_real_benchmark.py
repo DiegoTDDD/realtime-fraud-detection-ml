@@ -3,8 +3,7 @@
 import numpy as np
 import pandas as pd
 import pytest
-
-from training import real_benchmark as rb
+import real_benchmark as rb
 
 
 def raw_frame(n=40):
