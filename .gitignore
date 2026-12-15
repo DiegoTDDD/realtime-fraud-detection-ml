@@ -1,5 +1,7 @@
 # Data (regenerable, large, or synthetic)
 data/training_raw.parquet
+data/ulb_creditcard.parquet
+data/*.part
 data/predictions/
 data/_checkpoints/
 # NOTE: data/predictions_sample/ is intentionally NOT ignored -- it's the

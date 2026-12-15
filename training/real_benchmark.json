@@ -1,0 +1,52 @@
+{
+  "data": "ULB credit card fraud, OpenML 1597 (284,807 transactions, 492 frauds)",
+  "data_sha256": "b7efcb35a428bbe22347a05d2437d9177bab07ce61e51214a17bec584ad9496d",
+  "split": "chronological 60/20/20; threshold on validation, metrics on test",
+  "min_precision_on_validation": 0.8,
+  "rows": {
+    "train": 170884,
+    "validation": 56961,
+    "test": 56962
+  },
+  "frauds": {
+    "train": 360,
+    "validation": 57,
+    "test": 75
+  },
+  "test_hours": 7.7,
+  "scale_pos_weight": 473.68,
+  "models": [
+    {
+      "model": "XGBoost, the scoring model's recipe",
+      "pr_auc": 0.7808,
+      "pr_auc_95ci": [
+        0.6862,
+        0.8619
+      ],
+      "roc_auc": 0.969,
+      "threshold": 0.612857,
+      "alerts": 64,
+      "frauds_caught": 57,
+      "false_alarms": 7,
+      "precision": 0.8906,
+      "recall": 0.76,
+      "fraud_amount_caught_share": 0.6587
+    },
+    {
+      "model": "Logistic regression baseline",
+      "pr_auc": 0.7484,
+      "pr_auc_95ci": [
+        0.6314,
+        0.8553
+      ],
+      "roc_auc": 0.9833,
+      "threshold": 0.99997,
+      "alerts": 60,
+      "frauds_caught": 52,
+      "false_alarms": 8,
+      "precision": 0.8667,
+      "recall": 0.6933,
+      "fraud_amount_caught_share": 0.6111
+    }
+  ]
+}

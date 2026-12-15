@@ -11,3 +11,4 @@
 | [0007](0007-validation-split-for-the-threshold.md) | Choose the threshold on a validation period; report the test period once | Accepted |
 | [0008](0008-spark-state-and-idempotent-delta-sink.md) | Per-card state in Spark's state store; predictions in Delta, written once per batch | Accepted |
 | [0009](0009-model-monitor.md) | A monitor with written thresholds for quality and drift | Accepted |
+| [0010](0010-real-data-benchmark.md) | Benchmark the training recipe on real card transactions | Accepted |

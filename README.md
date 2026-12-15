@@ -18,6 +18,23 @@
 
 ## Results
 
+### On real card transactions
+
+The model trains on the stream's own synthetic transactions (below), whose fraud patterns are simple and fixed. To show what the same recipe does on real fraud, it is also run on 284,807 real card transactions from European cardholders over two days of September 2013, 492 of them fraud (Dal Pozzolo et al., 2015; [OpenML 1597](https://www.openml.org/d/1597), checksum-pinned). Same time split (60/20/20), same XGBoost parameters with class weights, threshold chosen on the validation period, numbers from the test period (the last 7.7 hours, 56,962 transactions, 75 frauds). The real set has no card identifier, so the per-card features of the stream cannot be built: this tests the learning recipe, not the streaming state ([ADR 0010](docs/adr/0010-real-data-benchmark.md)).
+
+| Test period, threshold at 80% precision on validation | XGBoost (this recipe) | Logistic regression |
+|---|---|---|
+| PR-AUC (95% bootstrap interval) | **0.781** (0.686 to 0.862) | 0.748 (0.631 to 0.855) |
+| Frauds caught | **57 of 75 (76%)** | 52 of 75 (69%) |
+| Precision of the alerts | 89% (64 alerts, 7 false) | 87% (60 alerts, 8 false) |
+| Share of the fraud amount caught | 66% | 61% |
+
+On real data the model finds three in four frauds with about one false alarm in nine alerts, far from the 0.99 PR-AUC of the synthetic set. The intervals overlap: with 75 test frauds, the data does not show that XGBoost beats the linear baseline. `python training/real_benchmark.py` reproduces every number, and the [real-data check](.github/workflows/real-data-check.yml) reruns it each Monday and fails if one moves.
+
+![Precision-recall curve on real transactions](docs/screenshots/real_pr_curve.png)
+
+### On the synthetic stream
+
 150,000 transactions split by time: the earliest 60% train, the next 20% choose the threshold, and these numbers come from the latest 20%, which no choice has seen ([ADR 0007](docs/adr/0007-validation-split-for-the-threshold.md)). Reproducible with `python training/generate_training_data.py && python training/train_model.py`.
 
 | Metric (test period, threshold 0.578) | Value |
@@ -207,6 +224,7 @@ The deployed dashboard will show a caption noting it's reading the versioned sam
 | [Shared feature module, time split, home cities from training rows](docs/adr/0006-shared-features-and-time-split.md) | Removes the training/serving skew and the test-set leak found in review |
 | [Threshold on a validation period](docs/adr/0007-validation-split-for-the-threshold.md) | The reported numbers come from rows no choice has seen |
 | [Monitor with written thresholds](docs/adr/0009-model-monitor.md) | A degraded model raises an alert instead of waiting for someone to open the dashboard |
+| [Benchmark on real card transactions](docs/adr/0010-real-data-benchmark.md) | Synthetic scores only show the model finds the generator's patterns; the real set shows what the recipe does on real fraud |
 
 What the project shows:
 
@@ -223,7 +241,7 @@ What the project shows:
 ## Limitations
 
 - **impossible_travel recall is 64.2%.** About 13.5% of legitimate transactions also happen away from the card's home city, and the test set has only 190 examples of this pattern (about ±7 points of uncertainty). Closing the gap needs signal the stream does not carry, such as travel history or device location.
-- **Synthetic data.** The fraud patterns are simple and fixed, so card-testing recall of 100% will not carry over to real transactions.
+- **The streaming model is trained on synthetic data.** Its fraud patterns are simple and fixed, so card-testing recall of 100% will not carry over. On real transactions the same recipe reaches a PR-AUC of 0.78 (see [Results](#on-real-card-transactions)), but without the per-card features, which are tested only on synthetic data.
 - **Labels arrive with each event.** The producer supplies them; real labels come weeks later from chargebacks, so the quality checks would lag the drift checks.
 - **No scheduled retraining.** The monitor raises the alarm; retraining is a manual run of `train_model.py`.
 
@@ -275,11 +293,12 @@ realtime-fraud-detection-ml/
 
 ## Notes on the data
 
-Training data is synthetic, generated with the producer's exact simulation logic in batch rather than by running the real-time producer for hours. Live scoring runs against the real Kafka stream. The producer's ground-truth fraud labels make live precision and recall possible on the dashboard; most real fraud dashboards cannot show this, because they have no oracle to check predictions against in real time.
+The streaming model's training data is synthetic, generated with the producer's exact simulation logic in batch rather than by running the real-time producer for hours. Live scoring runs against the real Kafka stream. The producer's ground-truth fraud labels make live precision and recall possible on the dashboard; most real fraud dashboards cannot show this, because they have no oracle to check predictions against in real time.
 
 ## Automated checks
 
-- **Tests** (`tests.yml`) run on every push and pull request: `ruff` (including type hints on every training and scoring function, and no `print` outside scripts) and 44 unit tests. They cover the features, the per-card state function against the batch features (including the window and 24-hour edges), the monitor's rules and webhook, the threshold policy (including a case where best F1 would drop a rare pattern), the three-way time split, home cities learned from training rows only, the data generator's fraud patterns and a small end-to-end training run.
+- **Tests** (`tests.yml`) run on every push and pull request: `ruff` (including type hints on every training and scoring function, and no `print` outside scripts) and the unit tests, which cover the features, the per-card state function against the batch features (including the window and 24-hour edges), the monitor's rules and webhook, the threshold policy (including a case where best F1 would drop a rare pattern), the three-way time split, home cities learned from training rows only, the data generator's fraud patterns, the real-data benchmark's rules and a small end-to-end training run.
+- **Real-data check** (`real-data-check.yml`) downloads the real card-fraud set (checksum-pinned), reruns `training/real_benchmark.py` and fails if any number in `training/real_benchmark.json` moves. On changes to the recipe and every Monday.
 - **Pipeline check** (`pipeline-check.yml`) runs the 3 Spark tests (state across a restart equals the batch features; a replayed Delta write adds nothing; the wire-format parser), trains the model, starts Redpanda, registers the schema and runs the producer from `realtime-fraud-streaming`, runs the scoring job, kills it with SIGKILL mid-stream and restarts it, lets it catch up, then requires one prediction per Kafka message (no gaps, no duplicates), runs the monitor on the live predictions and opens the dashboard.
 - **Windows check** (`windows-check.yml`) runs the README steps on Windows with conda, a schema registry and the Hadoop binaries Spark needs there.
 - **Security audit** (`security-audit.yml`) audits every `requirements*.txt` with `pip-audit` whenever dependencies change and every Monday. It fails only when a vulnerable package has a fixed version available.
