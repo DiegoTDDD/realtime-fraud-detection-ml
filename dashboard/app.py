@@ -330,7 +330,7 @@ st.markdown("### Flagged transactions")
 
 alerts = df[df["predicted_fraud"]].sort_values("event_time", ascending=False).head(25).copy()
 alerts["event_time"] = pd.to_datetime(alerts["event_time"]).dt.strftime("%Y-%m-%d %H:%M:%S")
-alerts["Correct"] = alerts["is_fraud"].map(lambda x: "✅" if x else "❌")
+alerts["Correct"] = alerts["is_fraud"].map({True: "yes", False: "no"})
 alerts["fraud_probability"] = alerts["fraud_probability"].round(3)
 alerts["amount"] = alerts["amount"].round(2)
 
