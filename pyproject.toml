@@ -22,6 +22,7 @@ omit = ["tests/*", "*/tests/*", ".github/*", "scripts/*", "dashboard/*"]
 
 [tool.coverage.report]
 skip_covered = true
+fail_under = 93  # set just under the measured total so coverage cannot quietly drop
 
 [tool.mypy]
 python_version = "3.11"
